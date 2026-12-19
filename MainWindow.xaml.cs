@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -46,6 +47,9 @@ public partial class MainWindow : MetroWindow
         _database = database;
         _monitor = new MonitorService(database, new ProbeRunner());
         LiveGrid.ItemsSource = _liveRows;
+        var informationalVersion = typeof(MainWindow).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        VersionLabel.Text = $"v{informationalVersion?.Split('+')[0] ?? "未知版本"}";
         DatabaseLabel.Text = $"SQLite · {System.IO.Path.GetFileName(database.DatabasePath)}";
         DatabaseLabel.ToolTip = database.DatabasePath;
     }

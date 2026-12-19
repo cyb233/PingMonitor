@@ -7,8 +7,9 @@
   <Grid Margin="18">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <DockPanel Grid.Row="0" Margin="0,0,0,14">
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-        <TextBlock x:Name="DatabaseLabel" Foreground="#64748B" VerticalAlignment="Center"/>
+      <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" HorizontalAlignment="Right">
+        <TextBlock x:Name="VersionLabel" FontSize="10" Foreground="#94A3B8" HorizontalAlignment="Right"/>
+        <TextBlock x:Name="DatabaseLabel" Foreground="#64748B" VerticalAlignment="Center" HorizontalAlignment="Right"/>
       </StackPanel>
       <StackPanel>
         <TextBlock Text="PingMonitor" FontSize="25" FontWeight="SemiBold" Foreground="#0F172A"/>

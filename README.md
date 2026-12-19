@@ -32,6 +32,19 @@ PingMonitor 是一个轻量 Windows 桌面网络监测工具，也提供可脚�
 
 脚本发布到 dist/<架构>/PingMonitor.exe。双击该文件或以 gui 参数启动桌面界面，同一个文件也接受下述 CLI 命令。使用 gui --db 文件可从窗口打开指定数据库。
 
+项目版本由 Git tag 推导。发布构建需要完整 Git 历史和 tag，版本 tag 使用 v 前缀，例如 v1.0.0。MinVer 会据此设置程序集版本信息。
+
+## GitHub Release
+
+推送符合 vMAJOR.MINOR.PATCH 格式的 tag 会自动运行 .github/workflows/release.yml，发布 win-x64 和 win-arm64 单文件客户端、SHA-256 校验文件及 Release 描述。项目首个版本号为 1.0.0，发布命令如下：
+
+~~~powershell
+git tag v1.0.0
+git push origin v1.0.0
+~~~
+
+Release 描述模板位于 release-notes.md。后续版本使用新的语义版本号 tag，例如 v1.0.1。
+
 ## CLI
 
 ~~~powershell
@@ -91,6 +104,8 @@ Data/                         SQLite 数据访问与默认路径
 Services/                     探测、统计、图表及监测循环
 Cli/                          CLI 参数处理和控制台接入
 build.ps1                     发布单文件客户端
+.github/workflows/release.yml tag 触发的构建与 GitHub Release 发布
+release-notes.md              自动生成的 Release 描述模板
 README.md
 SKILL.md
 ~~~
