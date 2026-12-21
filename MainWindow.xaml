@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
-        Title="PingMonitor" Height="720" Width="1280" MinHeight="650" MinWidth="950"
+        Title="PingMonitor" Height="720" Width="1280" WindowState="Maximized" MinHeight="650" MinWidth="950"
         Background="#F8FAFC" Loaded="Window_Loaded" Closing="Window_Closing">
   <Grid Margin="18">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -58,97 +58,37 @@
         <Grid x:Name="HistoryRoot" Margin="12">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="2*"/><RowDefinition Height="3*"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="2*"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="3*"/>
           </Grid.RowDefinitions>
           <Grid Grid.Row="0" Margin="0,0,0,8">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <TextBlock Text="批次（可多选）" VerticalAlignment="Center" Margin="4"/>
-            <ListBox x:Name="BatchFilter" Grid.Column="1" Margin="4" MinWidth="280" Height="92" SelectionMode="Multiple" SelectionChanged="BatchFilter_SelectionChanged"/>
-            <Button x:Name="DeleteBatchButton" Grid.Column="2" Content="删除所选批次" IsEnabled="False" Click="DeleteBatch_Click" Background="#DC2626" Foreground="White"/>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <StackPanel Margin="4,0,10,0">
+              <DockPanel Margin="2,0,0,2"><Button x:Name="DeleteBatchButton" DockPanel.Dock="Right" Content="删除所选批次" IsEnabled="False" Click="DeleteBatch_Click" Background="#DC2626" Foreground="White" Padding="8,3"/><TextBlock Text="批次（可多选）" Foreground="#64748B"/></DockPanel>
+              <ListBox x:Name="BatchFilter" Height="76" SelectionMode="Multiple" SelectionChanged="BatchFilter_SelectionChanged"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="4,0,0,0">
+              <TextBlock Text="目标（可多选）" Foreground="#64748B" Margin="2,0,0,2"/>
+              <ListBox x:Name="TargetFilter" Height="76" SelectionMode="Multiple" SelectionChanged="TargetFilter_SelectionChanged" ToolTip="可多选目标，未选择时表示全部目标"/>
+            </StackPanel>
           </Grid>
           <Grid Grid.Row="1" Margin="0,0,0,8">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
-            <StackPanel Margin="4,0,10,0">
-              <TextBlock Text="目标（可多选）" Foreground="#64748B" Margin="2,0,0,2"/>
-              <ListBox x:Name="TargetFilter" Height="92" SelectionMode="Multiple" SelectionChanged="TargetFilter_SelectionChanged" ToolTip="可多选目标，未选择时表示全部目标"/>
-            </StackPanel>
-            <StackPanel Grid.Column="1" Margin="4,0,10,0">
-              <TextBlock Text="开始时间（可留空）" Foreground="#64748B" Margin="2,0,0,2"/>
-              <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <mah:DateTimePicker x:Name="FromDateTime" Loaded="DateTimePicker_Loaded" SelectedTimeFormat="Long" Culture="zh-CN" Padding="8,6" ToolTip="选择开始日期和时间"/>
-                <Button Grid.Column="1" Content="清除" Padding="8,6" Click="ClearFromDateTime_Click" ToolTip="清除开始时间"/>
-              </Grid>
-            </StackPanel>
-            <StackPanel Grid.Column="2" Margin="4,0,10,0">
-              <TextBlock Text="结束时间（可留空）" Foreground="#64748B" Margin="2,0,0,2"/>
-              <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <mah:DateTimePicker x:Name="ToDateTime" Loaded="DateTimePicker_Loaded" SelectedTimeFormat="Long" Culture="zh-CN" Padding="8,6" ToolTip="选择结束日期和时间"/>
-                <Button Grid.Column="1" Content="清除" Padding="8,6" Click="ClearToDateTime_Click" ToolTip="清除结束时间"/>
-              </Grid>
-            </StackPanel>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+            <StackPanel Margin="4,0,8,0"><TextBlock Text="开始时间（可留空）" Foreground="#64748B" Margin="2,0,0,2"/><DockPanel><Button DockPanel.Dock="Right" Content="清除" Padding="8,6" Click="ClearFromDateTime_Click"/><mah:DateTimePicker x:Name="FromDateTime" SelectedTimeFormat="Long" Culture="zh-CN" Padding="8,6" ToolTip="选择开始日期和时间"/></DockPanel></StackPanel>
+            <StackPanel Grid.Column="1" Margin="4,0,8,0"><TextBlock Text="结束时间（可留空）" Foreground="#64748B" Margin="2,0,0,2"/><DockPanel><Button DockPanel.Dock="Right" Content="清除" Padding="8,6" Click="ClearToDateTime_Click"/><mah:DateTimePicker x:Name="ToDateTime" SelectedTimeFormat="Long" Culture="zh-CN" Padding="8,6" ToolTip="选择结束日期和时间"/></DockPanel></StackPanel>
+            <WrapPanel Grid.Column="2" VerticalAlignment="Bottom" Margin="2,0,0,0"><TextBlock Text="快速范围" Foreground="#64748B" VerticalAlignment="Center" Margin="4"/><Button Content="1 分钟" Click="LastMinute_Click"/><Button Content="5 分钟" Click="LastFiveMinutes_Click"/><Button Content="1 小时" Click="LastHour_Click"/><Button Content="6 小时" Click="LastSixHours_Click"/><Button Content="7 天" Click="LastSevenDays_Click"/><Button Content="今天" Click="Today_Click"/></WrapPanel>
           </Grid>
-          <DockPanel Grid.Row="2" Margin="4,0,4,8">
-            <TextBlock DockPanel.Dock="Left" Text="快速范围" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,8,0"/>
-            <StackPanel Orientation="Horizontal">
-              <Button Content="最近 1 分钟" Click="LastMinute_Click"/>
-              <Button Content="最近 5 分钟" Click="LastFiveMinutes_Click"/>
-              <Button Content="最近 1 小时" Click="LastHour_Click"/>
-              <Button Content="最近 6 小时" Click="LastSixHours_Click"/>
-              <Button Content="最近 7 天" Click="LastSevenDays_Click"/>
-              <Button Content="今天" Click="Today_Click"/>
-              <Button x:Name="AnalyzeButton" Content="查询" Background="#2563EB" Foreground="White" Click="Analyze_Click"/>
-              <Button x:Name="ExportPdfButton" Content="导出 PDF" IsEnabled="False" Click="ExportPdf_Click"/>
-              <Button x:Name="ExportMarkdownButton" Content="导出 Markdown" IsEnabled="False" Click="ExportMarkdown_Click"/>
-              <Button x:Name="ExportCsvButton" Content="导出明细 CSV" IsEnabled="False" Click="ExportCsv_Click"/>
-            </StackPanel>
-          </DockPanel>
+          <WrapPanel Grid.Row="2" Margin="4,0,4,8"><Button x:Name="AnalyzeButton" Content="查询" Background="#2563EB" Foreground="White" Click="Analyze_Click"/><Button x:Name="ExportPdfButton" Content="导出 PDF" IsEnabled="False" Click="ExportPdf_Click"/><Button x:Name="ExportMarkdownButton" Content="导出 Markdown" IsEnabled="False" Click="ExportMarkdown_Click"/><Button x:Name="ExportCsvButton" Content="导出明细 CSV" IsEnabled="False" Click="ExportCsv_Click"/></WrapPanel>
           <TextBlock x:Name="AnalysisScope" Grid.Row="3" Margin="6,0,6,6" Foreground="#334155" Text="选择条件并查询。时间和批次条件均可单独使用或组合。" TextWrapping="Wrap"/>
-          <DataGrid x:Name="MetricsGrid" Grid.Row="4" Margin="2,0,2,8" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserSortColumns="False" HeadersVisibility="Column" SelectionMode="Single" Background="White" Foreground="#1E293B" AlternatingRowBackground="#F8FAFC" BorderBrush="#E2E8F0" GridLinesVisibility="All" HorizontalGridLinesBrush="#E2E8F0" VerticalGridLinesBrush="#E2E8F0">
-            <DataGrid.Resources>
-              <Style TargetType="DataGridRow">
-                <Setter Property="Foreground" Value="#1E293B"/>
-                <Style.Triggers>
-                  <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#E0F2FE"/>
-                    <Setter Property="Foreground" Value="#0F172A"/>
-                  </Trigger>
-                  <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#BFDBFE"/>
-                    <Setter Property="Foreground" Value="#0F172A"/>
-                  </Trigger>
-                </Style.Triggers>
-              </Style>
-              <Style TargetType="DataGridCell">
-                <Setter Property="Foreground" Value="#1E293B"/>
-                <Setter Property="Background" Value="Transparent"/>
-                <Style.Triggers>
-                  <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Foreground" Value="#0F172A"/>
-                    <Setter Property="Background" Value="#E0F2FE"/>
-                  </Trigger>
-                  <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Foreground" Value="#0F172A"/>
-                    <Setter Property="Background" Value="#BFDBFE"/>
-                  </Trigger>
-                </Style.Triggers>
-              </Style>
-            </DataGrid.Resources>
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="采样与丢包" Binding="{Binding SampleMetric}" Width="*"/>
-              <DataGridTextColumn Header="值" Binding="{Binding SampleValue}" Width="*"/>
-              <DataGridTextColumn Header="时延分布 (ms)" Binding="{Binding LatencyMetric}" Width="*"/>
-              <DataGridTextColumn Header="值" Binding="{Binding LatencyValue}" Width="*"/>
-              <DataGridTextColumn Header="其他时延指标 (ms)" Binding="{Binding VariationMetric}" Width="*"/>
-              <DataGridTextColumn Header="值" Binding="{Binding VariationValue}" Width="*"/>
-            </DataGrid.Columns>
-          </DataGrid>
+          <TabControl x:Name="MetricsTabs" Grid.Row="4" Margin="2,0,2,8"/>
           <Border Grid.Row="5" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="8" Margin="2,0,2,8">
             <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
               <TextBlock Text="时延趋势(ms)，红点表示丢包" Foreground="#475569" Margin="4"/>
               <Canvas x:Name="AnalysisChart" Grid.Row="1" SizeChanged="AnalysisChart_SizeChanged"/>
             </Grid>
           </Border>
-          <DataGrid x:Name="AnalysisGrid" Grid.Row="6" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" Background="White" BorderBrush="#E2E8F0" EnableRowVirtualization="True" EnableColumnVirtualization="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True" SelectionChanged="Samples_SelectionChanged">
+          <Grid Grid.Row="6" Margin="2,0,2,4"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="明细过滤" VerticalAlignment="Center" Margin="4"/><Grid Grid.Column="1"><TextBox x:Name="DetailFilterBox" Padding="8,5" Margin="0,0,78,0" mah:TextBoxHelper.Watermark="target:example.com batch:12 status:丢包 latency:lost time:2026-12-21 address:1.2.3.4 error:timeout timeout" KeyDown="DetailFilterBox_KeyDown"/><Button Content="筛选" HorizontalAlignment="Right" Click="ApplyDetailFilter_Click" Padding="10,4"/></Grid></Grid>
+          <DataGrid x:Name="AnalysisGrid" Grid.Row="7" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" Background="White" BorderBrush="#E2E8F0" EnableRowVirtualization="True" EnableColumnVirtualization="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True" SelectionChanged="Samples_SelectionChanged">
             <DataGrid.Columns>
               <DataGridTextColumn Header="时间(本地)" Binding="{Binding LocalTime}" Width="190"/>
               <DataGridTextColumn Header="批次" Binding="{Binding BatchNumber}" Width="75"/>
@@ -160,7 +100,7 @@
               <DataGridTextColumn Header="Trace 输出" Binding="{Binding TraceOutput}" Width="2*"/>
             </DataGrid.Columns>
           </DataGrid>
-          <Border x:Name="QueryBusyOverlay" Grid.Row="4" Grid.RowSpan="3" Panel.ZIndex="10" Background="#CCFFFFFF" Visibility="Collapsed">
+          <Border x:Name="QueryBusyOverlay" Grid.Row="4" Grid.RowSpan="4" Panel.ZIndex="10" Background="#CCFFFFFF" Visibility="Collapsed">
             <StackPanel Width="320" HorizontalAlignment="Center" VerticalAlignment="Center">
               <TextBlock Text="正在查询并整理历史数据…" FontSize="16" FontWeight="SemiBold" Foreground="#1E3A8A" HorizontalAlignment="Center" Margin="8"/>
               <ProgressBar Height="8" IsIndeterminate="True"/>

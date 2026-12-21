@@ -29,6 +29,8 @@ public partial class MainWindow : MetroWindow
     private bool _closing;
     private bool _isAnalyzing;
     private bool _updatingFilters;
+    private IReadOnlyList<SampleRow> _analysisRows = Array.Empty<SampleRow>();
+    private IReadOnlyList<SampleRow> _visibleAnalysisRows = Array.Empty<SampleRow>();
 
     private IReadOnlyList<MonitorBatch> SelectedBatches =>
         BatchFilter.SelectedItems.OfType<BatchChoice>()
@@ -167,27 +169,6 @@ public partial class MainWindow : MetroWindow
 
     private async void Analyze_Click(object sender, RoutedEventArgs e) => await AnalyzeAsync();
 
-    private void DateTimePicker_Loaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is not DateTimePicker picker) return;
-
-        picker.ApplyTemplate();
-        if (FindVisualChild<TextBox>(picker) is { } textBox)
-            textBox.IsReadOnly = true;
-    }
-
-    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
-    {
-        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, index);
-            if (child is T match) return match;
-            if (FindVisualChild<T>(child) is { } descendant) return descendant;
-        }
-
-        return null;
-    }
-
     private void ClearFromDateTime_Click(object sender, RoutedEventArgs e) => FromDateTime.SelectedDateTime = null;
     private void ClearToDateTime_Click(object sender, RoutedEventArgs e) => ToDateTime.SelectedDateTime = null;
 
@@ -222,15 +203,23 @@ public partial class MainWindow : MetroWindow
                     batchNumbers.Length == 0 ? null : batchNumbers);
                 var rows = samples.Select(sample => new SampleRow(sample)).ToArray();
                 var metrics = Statistics.Calculate(samples);
-                return new AnalysisResult(samples, rows, metrics);
+                var targetMetrics = samples
+                    .GroupBy(sample => sample.Target ?? "（未知目标）", StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+                    .Select(group => new TargetMetrics(group.Key, Statistics.Calculate(group.ToArray())))
+                    .ToArray();
+                return new AnalysisResult(samples, rows, metrics, targetMetrics);
             });
 
             _analysisSamples = result.Samples;
             _analysisMetrics = result.Metrics;
+            _analysisRows = result.Rows;
+            _visibleAnalysisRows = result.Rows;
             _analysisScope = DescribeScope(from, to, targets, batchNumbers);
+            DetailFilterBox.Text = string.Empty;
             AnalysisGrid.ItemsSource = result.Rows;
             SampleChart.Draw(AnalysisChart, result.Samples);
-            ShowMetrics(result.Metrics);
+            ShowMetrics(result.Metrics, result.TargetMetrics);
             AnalysisScope.Text = _analysisScope;
             SetExportButtonsEnabled(true);
             StatusText.Text = $"查询完成，共 {result.Samples.Count:N0} 条记录。";
@@ -239,6 +228,10 @@ public partial class MainWindow : MetroWindow
         {
             AnalysisScope.Text = "查询失败";
             _analysisMetrics = null;
+            _analysisRows = Array.Empty<SampleRow>();
+            _visibleAnalysisRows = Array.Empty<SampleRow>();
+            MetricsTabs.Items.Clear();
+            AnalysisGrid.ItemsSource = null;
             SetExportButtonsEnabled(false);
             StatusText.Text = $"历史数据查询失败：{ex.Message}";
         }
@@ -270,21 +263,128 @@ public partial class MainWindow : MetroWindow
         return string.Join(" · ", conditions);
     }
 
-    private void ShowMetrics(SummaryMetrics metrics)
+    private void ShowMetrics(SummaryMetrics overall, IReadOnlyList<TargetMetrics> targetMetrics)
     {
-        MetricsGrid.ItemsSource = new MetricRow[]
+        MetricsTabs.Items.Clear();
+        AddMetricsTab("全部目标", overall);
+        foreach (var target in targetMetrics)
+            AddMetricsTab(target.Target, target.Metrics);
+    }
+
+    private void AddMetricsTab(string header, SummaryMetrics metrics)
+    {
+        var grid = new DataGrid
         {
-            new("总样本", metrics.Total.ToString(CultureInfo.InvariantCulture), "最小值", Show(metrics.MinMs),
-                "P95", Show(metrics.P95Ms)),
-            new("成功 / 成功率", $"{metrics.Successful} / {metrics.SuccessPercent:F2}%", "平均值", Show(metrics.AverageMs),
-                "P99", Show(metrics.P99Ms)),
-            new("丢包 / 丢包率", $"{metrics.Lost} / {metrics.LossPercent:F2}%", "中位数", Show(metrics.MedianMs),
-                "标准差", Show(metrics.StandardDeviationMs)),
-            new("最长连续丢包", metrics.LongestLossStreak.ToString(CultureInfo.InvariantCulture), "最大值", Show(metrics.MaxMs),
-                "抖动", Show(metrics.JitterMs)),
-            new("观测跨度", metrics.Span?.ToString("c") ?? "—")
+            AutoGenerateColumns = false,
+            IsReadOnly = true,
+            CanUserAddRows = false,
+            CanUserSortColumns = false,
+            HeadersVisibility = DataGridHeadersVisibility.Column,
+            Background = Brushes.White,
+            Foreground = new SolidColorBrush(Color.FromRgb(30, 41, 59)),
+            AlternatingRowBackground = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+            GridLinesVisibility = DataGridGridLinesVisibility.All,
+            HorizontalGridLinesBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+            VerticalGridLinesBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+            ItemsSource = CreateMetricRows(metrics)
+        };
+        grid.Columns.Add(new DataGridTextColumn { Header = "指标", Binding = new System.Windows.Data.Binding(nameof(MetricRow.SampleMetric)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        grid.Columns.Add(new DataGridTextColumn { Header = "值", Binding = new System.Windows.Data.Binding(nameof(MetricRow.SampleValue)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        grid.Columns.Add(new DataGridTextColumn { Header = "指标", Binding = new System.Windows.Data.Binding(nameof(MetricRow.LatencyMetric)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        grid.Columns.Add(new DataGridTextColumn { Header = "值", Binding = new System.Windows.Data.Binding(nameof(MetricRow.LatencyValue)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        grid.Columns.Add(new DataGridTextColumn { Header = "指标", Binding = new System.Windows.Data.Binding(nameof(MetricRow.VariationMetric)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        grid.Columns.Add(new DataGridTextColumn { Header = "值", Binding = new System.Windows.Data.Binding(nameof(MetricRow.VariationValue)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        MetricsTabs.Items.Add(new TabItem { Header = header, Content = grid });
+    }
+
+    private static MetricRow[] CreateMetricRows(SummaryMetrics metrics) =>
+    [
+        new("总样本", metrics.Total.ToString(CultureInfo.InvariantCulture), "最小值", Show(metrics.MinMs), "P95", Show(metrics.P95Ms)),
+        new("成功 / 成功率", $"{metrics.Successful} / {metrics.SuccessPercent:F2}%", "平均值", Show(metrics.AverageMs), "P99", Show(metrics.P99Ms)),
+        new("丢包 / 丢包率", $"{metrics.Lost} / {metrics.LossPercent:F2}%", "中位数", Show(metrics.MedianMs), "标准差", Show(metrics.StandardDeviationMs)),
+        new("最长连续丢包", metrics.LongestLossStreak.ToString(CultureInfo.InvariantCulture), "最大值", Show(metrics.MaxMs), "抖动", Show(metrics.JitterMs)),
+        new("观测跨度", metrics.Span?.ToString("c") ?? "—")
+    ];
+
+    private void ApplyDetailFilter_Click(object sender, RoutedEventArgs e) => ApplyDetailFilter();
+
+    private void DetailFilterBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter) return;
+        ApplyDetailFilter();
+        e.Handled = true;
+    }
+
+    private void ApplyDetailFilter()
+    {
+        try
+        {
+            var terms = ParseDetailFilter(DetailFilterBox.Text);
+            var rows = _analysisRows.Where(row => terms.All(term => MatchesFilter(row, term))).ToArray();
+            _visibleAnalysisRows = rows;
+            AnalysisGrid.ItemsSource = rows;
+            StatusText.Text = $"明细过滤完成，显示 {rows.Length:N0} / {_analysisRows.Count:N0} 条记录。";
+        }
+        catch (FormatException ex) { StatusText.Text = ex.Message; }
+    }
+
+    private static FilterTerm[] ParseDetailFilter(string text)
+    {
+        var terms = new List<FilterTerm>();
+        foreach (var token in text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var separator = token.IndexOf(':');
+            if (separator <= 0) { terms.Add(new FilterTerm("text", token)); continue; }
+            var field = token[..separator].ToLowerInvariant();
+            var value = token[(separator + 1)..];
+            if (value.Length == 0 || field is not ("target" or "batch" or "status" or "latency" or "time" or "address" or "error"))
+                throw new FormatException($"过滤条件格式无效：{token}");
+            terms.Add(new FilterTerm(field, value));
+        }
+        return terms.ToArray();
+    }
+
+    private static bool MatchesFilter(SampleRow row, FilterTerm term)
+    {
+        var value = term.Value;
+        return term.Field switch
+        {
+            "target" => Contains(row.Target, value),
+            "batch" => row.BatchNumber.ToString(CultureInfo.InvariantCulture).Contains(value, StringComparison.OrdinalIgnoreCase),
+            "status" => Contains(row.Status, value),
+            "time" => Contains(row.LocalTime, value),
+            "address" => Contains(row.ResolvedAddress, value),
+            "error" => Contains(row.Error, value),
+            "latency" => MatchesLatency(row.Sample.LatencyMs, value),
+            _ => Contains($"{row.LocalTime} {row.BatchNumber} {row.Target} {row.Status} {row.Latency} {row.ResolvedAddress} {row.Error} {row.TraceOutput}", value)
         };
     }
+
+    private static bool MatchesLatency(double? latency, string expression)
+    {
+        if (expression == "lost") return !latency.HasValue;
+        foreach (var op in new[] { ">=", "<=", ">", "<", "=" })
+        {
+            if (!expression.StartsWith(op, StringComparison.Ordinal)) continue;
+            if (!double.TryParse(expression[op.Length..], NumberStyles.Float, CultureInfo.InvariantCulture, out var threshold))
+                throw new FormatException($"时延过滤值无效：{expression}");
+            return latency.HasValue && (op switch
+            {
+                ">=" => latency.Value >= threshold,
+                "<=" => latency.Value <= threshold,
+                ">" => latency.Value > threshold,
+                "<" => latency.Value < threshold,
+                _ => Math.Abs(latency.Value - threshold) < 0.005
+            });
+        }
+        if (!double.TryParse(expression, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact))
+            throw new FormatException($"时延过滤值无效：{expression}");
+        return latency.HasValue && Math.Abs(latency.Value - exact) < 0.005;
+    }
+
+    private static bool Contains(string? source, string value) =>
+        source?.Contains(value, StringComparison.OrdinalIgnoreCase) == true;
 
     private async void ExportPdf_Click(object sender, RoutedEventArgs e)
     {
@@ -344,7 +444,7 @@ public partial class MainWindow : MetroWindow
         };
         if (dialog.ShowDialog(this) != true) return;
 
-        var samples = _analysisSamples.ToArray();
+        var samples = _visibleAnalysisRows.Select(row => row.Sample).ToArray();
         await RunExportAsync("CSV", () => Task.Run(() => ReportExporter.ExportCsv(dialog.FileName, samples)));
     }
 
@@ -511,7 +611,9 @@ public partial class MainWindow : MetroWindow
             AnalysisGrid.ItemsSource = null;
             SampleChart.Draw(AnalysisChart, _analysisSamples);
             AnalysisScope.Text = "批次、目标、开始时间和结束时间均可单独使用或组合。";
-            MetricsGrid.ItemsSource = null;
+            MetricsTabs.Items.Clear();
+            _analysisRows = Array.Empty<SampleRow>();
+            _visibleAnalysisRows = Array.Empty<SampleRow>();
             await RefreshBatchFiltersAsync();
             StatusText.Text = $"已删除批次 #{batch.BatchNumber} 及其 {deleted} 条样本。";
         }
@@ -531,7 +633,11 @@ public partial class MainWindow : MetroWindow
     {
         if (e.Source != MainTabs) return;
         if (MainTabs.SelectedIndex == 0) SampleChart.Draw(LiveChart, _liveSamples);
-        if (MainTabs.SelectedIndex == 1) SampleChart.Draw(AnalysisChart, _analysisSamples);
+        if (MainTabs.SelectedIndex == 1)
+        {
+            _ = TryRefreshBatchFiltersAsync();
+            SampleChart.Draw(AnalysisChart, _analysisSamples);
+        }
     }
 
     private async void Window_Closing(object? sender, CancelEventArgs e)
@@ -580,7 +686,11 @@ public partial class MainWindow : MetroWindow
         string VariationMetric = "", string VariationValue = "");
 
     private sealed record AnalysisResult(
-        IReadOnlyList<ProbeSample> Samples, IReadOnlyList<SampleRow> Rows, SummaryMetrics Metrics);
+        IReadOnlyList<ProbeSample> Samples, IReadOnlyList<SampleRow> Rows, SummaryMetrics Metrics,
+        IReadOnlyList<TargetMetrics> TargetMetrics);
+
+    private sealed record TargetMetrics(string Target, SummaryMetrics Metrics);
+    private sealed record FilterTerm(string Field, string Value);
 
     private sealed record BatchChoice(MonitorBatch? Batch)
     {
